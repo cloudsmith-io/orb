@@ -44,6 +44,9 @@ jobs:
       - run:
           name: Test the CLI version bump script
           command: bash scripts/test-bump-cli-version.sh
+      - run:
+          name: Test the release script
+          command: bash scripts/test-release.sh
 
   # The shellcheck/check job accepts only x86 resource classes.
   shellcheck-scripts:

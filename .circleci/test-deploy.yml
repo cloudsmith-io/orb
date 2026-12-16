@@ -159,6 +159,13 @@ workflows:
           executor: circleci-cli
           vcs_type: << pipeline.project.type >>
           pub_type: production
+          # Never replace the verified release file with a second workspace pack.
+          attach_workspace: false
+          pre-steps:
+            - checkout
+            - run:
+                name: Verify the signed GitHub release orb at this tag's commit
+                command: bash scripts/fetch-production.sh
           context: orb-publishing
           requires:
             - orb-tools/pack
