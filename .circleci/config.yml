@@ -3,8 +3,8 @@ version: 2.1
 setup: true
 
 orbs:
-  orb-tools: circleci/orb-tools@12.4.0
-  shellcheck: circleci/shellcheck@3.4.0
+  orb-tools: circleci/orb-tools@12.5.0
+  shellcheck: circleci/shellcheck@3.5.1
 
 # Run jobs on all branches and tags
 filters: &filters
@@ -18,11 +18,11 @@ executors:
     resource_class: arm.medium.gen2
   python:
     docker:
-      - image: cimg/python:3.11.18
+      - image: cimg/python:3.15.3
     resource_class: arm.medium.gen2
   circleci-cli:
     docker:
-      - image: circleci/circleci-cli:1.5.0
+      - image: circleci/circleci-cli:1.23.0
     resource_class: arm.medium.gen2
 
 jobs:
