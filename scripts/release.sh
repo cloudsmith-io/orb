@@ -10,6 +10,11 @@ set -euo pipefail
 version="$(sed -n 's/^## \[\([0-9]*\.[0-9]*\.[0-9]*\)\].*/\1/p' CHANGELOG.md | head -n 1)"
 [[ -n "$version" ]] || { echo "no released version in CHANGELOG.md" >&2; exit 1; }
 tag="v$version"
+release_complete() {
+  gh release view "$tag" --json isDraft,assets --jq \
+    '(.isDraft | not) and ([.assets[].name] | any(. == "orb.yml") and any(. == "attestation.json"))' \
+    2> /dev/null | grep -qx true
+}
 status=0
 git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null || status=$?
 # CircleCI starts tag pipelines from push webhooks, so push the tag with git
@@ -17,7 +22,7 @@ git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null || status=$
 case "$status" in
   0)
     echo "$tag already exists"
-    if gh release view "$tag" > /dev/null 2>&1; then exit 0; fi
+    if release_complete; then exit 0; fi
     # Never attach this build to a tag that points at another commit.
     git fetch origin "refs/tags/$tag"
     test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$GITHUB_SHA"
@@ -29,5 +34,8 @@ case "$status" in
     ;;
   *) exit "$status" ;;
 esac
-gh release view "$tag" > /dev/null 2>&1 \
-  || gh release create "$tag" dist/orb.yml proof/attestation.json --verify-tag --title "$tag" --generate-notes
+# gh release create publishes the draft last, so an interrupted run leaves a draft.
+if [[ "$(gh release view "$tag" --json isDraft --jq .isDraft 2> /dev/null)" == true ]]; then
+  gh release delete "$tag" --yes
+fi
+gh release create "$tag" dist/orb.yml proof/attestation.json --verify-tag --title "$tag" --generate-notes
