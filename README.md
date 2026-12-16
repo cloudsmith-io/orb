@@ -228,6 +228,20 @@ The `publish` command has been removed. Run `cloudsmith push` directly after ins
 
 </details>
 
+## Verify a production orb
+
+Download `orb.yml` and `attestation.json` from the same [GitHub release](https://github.com/cloudsmith-io/orb/releases) and set `COMMIT` to the reviewed full commit SHA. GitHub packs and signs the production orb on `master` before tagging. CircleCI verifies those bytes against the tag commit before publication.
+
+```bash
+gh attestation verify orb.yml --bundle attestation.json \
+  --repo cloudsmith-io/orb \
+  --signer-workflow cloudsmith-io/orb/.github/workflows/provenance.yml \
+  --source-ref "refs/heads/master" --deny-self-hosted-runners \
+  --source-digest "$COMMIT" --signer-digest "$COMMIT"
+```
+
+The proof covers the packed YAML sent to CircleCI. Development versions are outside this check.
+
 ## Contributing
 
 The orb source is stored as individual YAML and shell files under `src/`. The CircleCI CLI packs these files into `orb.yml` for validation and publishing.

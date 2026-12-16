@@ -15,12 +15,19 @@ git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null || status=$
 # CircleCI starts tag pipelines from push webhooks, so push the tag with git
 # instead of creating it through the release API.
 case "$status" in
-  0) echo "$tag already exists" ;;
+  0)
+    echo "$tag already exists"
+    if gh release view "$tag" > /dev/null 2>&1; then exit 0; fi
+    # Never attach this build to a tag that points at another commit.
+    git fetch origin "refs/tags/$tag"
+    test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$GITHUB_SHA"
+    ;;
   2)
     git tag "$tag" "$GITHUB_SHA"
-    git push origin "refs/tags/$tag"
+    GH_TOKEN="$BOT_TOKEN" git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+      push origin "refs/tags/$tag"
     ;;
   *) exit "$status" ;;
 esac
 gh release view "$tag" > /dev/null 2>&1 \
-  || gh release create "$tag" --verify-tag --title "$tag" --generate-notes
+  || gh release create "$tag" dist/orb.yml proof/attestation.json --verify-tag --title "$tag" --generate-notes

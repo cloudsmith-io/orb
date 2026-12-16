@@ -19,21 +19,70 @@ concurrency:
   queue: max
 
 jobs:
-  release:
-    name: Tag the newest CHANGELOG version
+  pack:
+    name: Pack the production orb
     if: github.ref == 'refs/heads/master'
     permissions:
-      contents: write # create the GitHub release
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Checkout
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
-          # CircleCI must see the tag push as a push from a user.
-          token: ${{ secrets.CLOUDSMITH_BOT_TOKEN }}
+          persist-credentials: false
+
+      - name: Pack the orb with a checksum-pinned CircleCI CLI
+        run: bash scripts/pack-production.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packed-orb
+          path: dist/orb.yml
+          if-no-files-found: error
+          retention-days: 14
+
+  provenance:
+    needs: pack
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+    uses: ./.github/workflows/provenance.yml
+
+  release:
+    needs: provenance
+    name: Tag the newest CHANGELOG version
+    if: github.ref == 'refs/heads/master'
+    permissions:
+      contents: write # create the GitHub release
+      attestations: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packed-orb
+          path: dist
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: provenance
+          path: proof
+
+      - name: Verify the exact orb before tagging
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/verify-provenance.sh
 
       - name: Push the tag and create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          # CircleCI must see the tag push as a push from a user.
+          BOT_TOKEN: ${{ secrets.CLOUDSMITH_BOT_TOKEN }}
         run: scripts/release.sh
